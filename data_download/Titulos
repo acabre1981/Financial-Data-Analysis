@@ -1,1 +1,91 @@
+import pandas as pd
+import datetime as dt
 
+
+# Define el rango de fechas
+start_date = pd.to_datetime('2024-10-25')
+end_date = pd.to_datetime('today')- pd.DateOffset(days=1) #Fecha de hoy
+
+
+# Crea una lista de todas las fechas en el rango
+all_dates = pd.date_range(start=start_date, end=end_date, freq='D')
+
+# Filtra la lista para incluir solo los días hábiles (de lunes a viernes)
+business_days = [d for d in all_dates if d.weekday() < 5]
+
+# Se eliminan los feriados
+# Se genera un df_feriados con el archivo de FeriadosArg.xlsx que subimos la Archivos de colab
+#df_feriados = pd.read_excel('FeriadosArg.xlsx')
+#lista = df_feriados['Fecha'].tolist()
+fechas_timestamp = [d for d in business_days if d not in lista]
+#fechas=dt.datetime.strftime(fechas_timestamp,"%Y-%m-%d")
+fechas=[d.strftime('%Y-%m-%d') for d in fechas_timestamp]
+
+
+# Ejecutar script: se importan las librearías necesarias
+
+import requests
+from bs4 import BeautifulSoup
+import datetime as dt
+import locale
+import pandas as pd
+import re
+#import pyodbc #librería para conectarse a Access
+
+#Configuración región
+#locale.setlocale(locale.LC_ALL,'es')
+
+
+#################################
+#            PASO 2             #
+#################################
+
+# Completar las fechas de inicio y final: formato "YYYY-MM-DD" y ejecutar
+
+fecha_inicio = "2023-12-01"
+fecha_final = "2024-06-05"
+df_temp=pd.DataFrame()
+df = pd.DataFrame()
+
+
+# Script para que funcione en todos los exploradores
+agents = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+agents += "AppleWebKit/537.36 (KHTML, like Gecko) "
+agents += "Chrome/91.0.4472.77 "
+agents += "Safari/537.36"
+h = {"user-agent": agents}
+
+lista=[]
+for i in fechas:
+    print(i)
+    # Determinación de la url (fecha_mae ira variando)
+    url='https://bolsar.info/cierre/cierre_'+i+'.html'
+    html = requests.get(url, headers=h).text
+    soup = BeautifulSoup(html)
+    sopa=soup.findAll('table',id= "lideres")[3] #dado que hay dos tablas con el mismo nombre, busco todas las tablas que se llaman lideres y accedo a la 2da tabla entre corchetes 1
+
+    # Acá se obtienen los nombres de las columnas (th)
+    colu = [header.text for header in sopa.find_all('th')]
+
+# Acá se obtienen los datos de la tabla (td)
+    rows = []
+    for row in sopa.find_all('tr')[1:]:  # Ignora la primera fila (encabezados)
+      data = [cell.text for cell in row.find_all('td')]
+      rows.append(data)
+
+# Acá se crea el DataFrame
+    df_temp = pd.DataFrame(rows, columns=colu)
+    df_temp["fecha"]=pd.to_datetime(i)
+    df = pd.concat([df, df_temp], ignore_index=True)
+
+df=df.set_index('Especie').drop(["Cierre Anterior","Hora"],axis=1) # Acá defino que el índice sean las especies y saco las columnas que no necesito
+
+
+
+from google.colab import files
+
+with pd.ExcelWriter('Titulos.xlsx') as writer:
+    df.to_excel(writer)
+
+
+files.download('Titulos.xlsx')
